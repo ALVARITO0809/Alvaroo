@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Corazón "I LOVE YOU" Giratorio</title>
+    <script src="https://cdn.jsdelivr.net/npm/brython@3.11.0/brython.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/brython@3.11.0/brython_stdlib.js"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(45deg, #ff6b9d, #c44569, #ff6b9d);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+        }
+
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        canvas {
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        h1 {
+            position: absolute;
+            top: 20px;
+            color: white;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            font-size: 2.5em;
+            text-align: center;
+            width: 100%;
+        }
+    </style>
+</head>
+<body onload="brython()">
+    <h1>💖 Corazón "I LOVE YOU" Giratorio 💖</h1>
+    <canvas id="heartCanvas" width="800" height="800"></canvas>
+
+    <script type="text/python">
+from browser import document, timer, window
+import math
+from javascript import Float32Array
+
+# Obtener el canvas y contexto
+canvas = document["heartCanvas"]
+ctx = canvas.getContext("2d")
+
+# Configuración
+center_x = 400
+center_y = 400
+radius = 200
+rotation_speed = 0.02  # Velocidad de rotación (sentido horario)
+text = "I LOVE YOU I LOVE YOU I LOVE YOU"  # Repetido para llenar el círculo
+font_size = 24
+letter_spacing = 15
+
+# Función para generar puntos del corazón
+def heart_equation(t):
+    x = 16 * math.sin(t)**3
+    y = 13 * math.cos(t) - 5 * math.cos(2*t) - 2 * math.cos(3*t) - math.cos(4*t)
+    return x, y
+
+# Inicializar ángulo de rotación
+angle = 0
+
+def draw_heart():
+    global angle
+    
+    # Limpiar canvas
+    ctx.fillStyle = "rgba(255, 255, 255, 0.1)"
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    
+    # Estilo del texto
+    ctx.fillStyle = "#ff1493"
+    ctx.strokeStyle = "#ffffff"
+    ctx.lineWidth = 2
+    ctx.font = f"bold {font_size}px Arial, sans-serif"
+    ctx.textAlign = "center"
+    ctx.textBaseline = "middle"
+    ctx.shadowColor = "#ff69b4"
+    ctx.shadowBlur = 10
+    
+    # Dibujar letras alrededor del corazón
+    for i in range(len(text)):
+        # Progreso alrededor del corazón (0 a 2π)
+        progress = (i / len(text)) * 2 * math.pi
+        
+        # Aplicar rotación horario (negativo para horario)
+        rotated_progress = progress - angle
+        
+        # Convertir progreso a parámetro de la ecuación del corazón
+        t = rotated_progress
+        
+        # Calcular posición en la forma del corazón
+        heart_x, heart_y = heart_equation(t)
+        
+        # Escalar y centrar
+        x = center_x + heart_x * 8
+        y = center_y + heart_y * 8
+        
+        # Efecto de profundidad basado en la posición
+        depth = math.sin(t * 3 + angle * 2) * 0.3 + 0.7
+        ctx.globalAlpha = depth
+        
+        # Sombra dinámica
+        ctx.shadowOffsetX = math.sin(t) * 3
+        ctx.shadowOffsetY = math.cos(t) * 3
+        
+        # Dibujar letra
+        letter = text[i]
+        ctx.save()
+        ctx.translate(x, y)
+        ctx.rotate(math.sin(t + angle) * 0.3)  # Ligera inclinación
+        ctx.fillText(letter, 0, 0)
+        ctx.strokeText(letter, 0, 0)
+        ctx.restore()
+    
+    # Actualizar ángulo para rotación continua
+    angle += rotation_speed
+    if angle > 2 * math.pi:
+        angle = 0
+
+# Partículas flotantes de fondo
+particles = []
+
+class Particle:
+    def __init__(self):
+        self.x = math.random() * 800
+        self.y = math.random() * 800
+        self.vx = (math.random() - 0.5) * 0.5
+        self.vy = (math.random() - 0.5) * 0.5
+        self.life = 1.0
+        self.size = math.random() * 4 + 2
+
+def draw_particles():
+    ctx.fillStyle = "rgba(255, 255, 255, 0.6)"
+    for p in particles:
+        if p.life > 0:
+            ctx.beginPath()
+            ctx.arc(p.x, p.y, p.size * p.life, 0, 2 * math.pi)
+            ctx.fill()
+            p.x += p.vx
+            p.y += p.vy
+            p.life -= 0.005
+            if p.x < 0 or p.x > 800 or p.y < 0 or p.y > 800:
+                p.life = 0
+    
+    # Agregar nuevas partículas ocasionalmente
+    if math.random() < 0.3:
+        particles.append(Particle())
+    
+    # Mantener solo partículas vivas
+    particles[:] = [p for p in particles if p.life > 0]
+
+# Función principal de animación
+def animate():
+    draw_heart()
+    draw_particles()
+
+# Iniciar animación
+timer.set_interval(animate, 50)  # ~20 FPS suave
+
+# Dibujar primera vez inmediatamente
+animate()
+    </script>
+</body>
+</html>
